@@ -51,6 +51,7 @@ R="$(ls "$W/tool/Reports/"*.txt 2>/dev/null | head -1)"
 ok "writes a complete report" '[ -n "$R" ] && [ "$(tail -1 "$R")" = "END OF REPORT" ]'
 for x in "This Mac" "Storage" "Cache and temporary files" "AI and developer files" "Duplicate files" "Battery and heat" "Memory" "Processor" "Stuck or crashing" "macOS updates" "App updates" "Apps you may not use" "Login and background items" "Network" "Safety settings"; do ok "has the part: $x" 'grep -qxF "## $x" "$R"'; done
 ok "the app check worked" '! grep -q "App check failed" "$R"'
+ok "no empty lists" '! grep -A1 -E ":$" "$R" | grep -q "^$"'
 ok "reads the free space" 'grep -qE "^Free percent \(Finder\): [0-9]+%" "$R"'
 echo; echo "Messages while it ran:"; sort "$W/err" | uniq -c | head -20
 [ -n "$GITHUB_ACTIONS" ] && { echo; echo "::group::The report"; cat "$R"; echo "::endgroup::"; }
