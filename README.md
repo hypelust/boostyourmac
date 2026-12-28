@@ -2,6 +2,12 @@
 
 A skill for Claude that checks, cleans and tunes a Mac, without a paid cleaner app and without anything running in the background.
 
+![Test on real Macs](https://github.com/hypelust/boostyourmac/actions/workflows/test.yml/badge.svg)
+
+![Two steps. First, a small window runs Boost Check, which is read only. Then a result: the Mac is healthy, one thing needs you, a backup, and a short list of space you could free, such as iPhone simulators and old Claude Code chats.](assets/example.webp)
+
+*Example with made-up numbers.*
+
 Boost Your Mac gives Claude two small tools and the judgment to use them. The first one measures your Mac and never changes anything. The second one clears only what you pick. Claude reads the report, tells you what matters in plain words, and leaves the rest alone.
 
 ## What makes it different
@@ -11,6 +17,7 @@ Boost Your Mac gives Claude two small tools and the judgment to use them. The fi
 - **No scare score.** No invented health number. If your Mac is fine, it says so.
 - **Nothing stays running.** There is no app, no menu bar icon and no subscription. It runs when you start it.
 - **You can read all of it.** The tools are two plain scripts. Your report stays on your Mac until you ask Claude to read it.
+- **It's tested on real Macs.** Every change runs on Apple silicon and Intel Macs before you get it.
 
 ## What it checks
 
@@ -38,7 +45,7 @@ Boost Your Mac gives Claude two small tools and the judgment to use them. The fi
 | 5. Old Claude Code chats | Keeps the last 30 days, your project files and Claude's saved notes | Yes, from the Trash |
 | 6. iPhone simulators | Removes all of them, for people who don't test iPhone apps | No, but Xcode can download them again |
 
-It never touches your documents, photos or passwords, or cache that belongs to macOS.
+It never touches your documents, photos or passwords, or cache that belongs to macOS. It also knows which "cache" folders hold things you'd miss, such as the undo history of JetBrains apps and Android Studio, or the project environments of Poetry, and never offers them.
 
 ## What it doesn't do
 
@@ -92,8 +99,10 @@ Claude puts both tools in a `Boost Your Mac` folder on your Desktop. Double-clic
 ## Good to know
 
 - To compare versions, the check asks each app's own update page, Apple and the public Homebrew list. Those servers can see which app you asked about, as with any update check. Your report and your files are never sent.
-- The report contains file names from your Mac. Don't post it publicly.
-- It has been run on one Mac so far, an M5 Pro with macOS 26. If something looks wrong on yours, open an issue.
+- The report holds names of your files, apps and devices. Don't post it publicly.
+- Files that are only in iCloud are left alone, so the check never downloads them.
+- On a Mac that isn't set to English, some lines, such as battery and Wi-Fi, may be missing.
+- If something looks wrong on your Mac, [open an issue](https://github.com/hypelust/boostyourmac/issues/new/choose).
 - Clean one thing at a time, and look in the Trash before you empty it.
 
 Not affiliated with Apple, Anthropic or any cleaner app.
@@ -106,7 +115,7 @@ Not affiliated with Apple, Anthropic or any cleaner app.
 
 ## Contributing
 
-Suggestions are welcome through issues and pull requests. The check must stay read only, and anything that clears must ask first.
+Suggestions are welcome through issues and pull requests. The check must stay read only, and anything that clears must ask first. Run `bash tests/test.sh` on your Mac before you send a change. It uses made-up files in a temporary folder.
 
 ## License
 
