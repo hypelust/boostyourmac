@@ -161,7 +161,7 @@ put "Cloud folders on this Mac: $(ls "$HOME/Library/CloudStorage" 2>/dev/null | 
 
 # ------------------------------------------------------------------ Battery
 sec "Battery and heat"
-lim 25 system_profiler SPPowerDataType 2>/dev/null | awk -F': *' '/Cycle Count|Condition|Maximum Capacity|State of Charge|Charging:|Wattage/{gsub(/^ +/,"",$1); print $1": "$2}' >> "$OUT"
+lim 25 system_profiler SPPowerDataType 2>/dev/null | awk -F': *' '/Cycle Count|Condition|Maximum Capacity|State of Charge|Charging:|Wattage/{gsub(/^ +/,"",$1); print $1": "$2}' | or0 "No battery in this Mac, or not readable" >> "$OUT"
 put "Batteries of connected devices: $(lim 20 system_profiler SPBluetoothDataType 2>/dev/null | awk '/^ +[^:]+:$/{n=$0;gsub(/^ +|:$/,"",n)} /Battery Level/{v=$0;sub(/.*: */,"",v);printf "%s%s %s",(x++?", ":""),n,v}' | or0 "none found")"
 put "Heat limits right now: $(pmset -g therm 2>/dev/null | grep -v '^Note' | tr '\n' ' ' | or0 none)"
 
@@ -184,7 +184,9 @@ put ""; put "Heaviest over their whole running time (finds background apps that 
 ps -axo pid=,time=,etime=,comm= | awk "$APPNAME"'
  function sc(t,  a,n,i,s){n=split(t,a,/:/);s=0;for(i=1;i<=n;i++)s=s*60+a[i];return s}
  function el(t,  d,a){d=0;if(split(t,a,"-")==2){d=a[1]*86400;t=a[2]}return d+sc(t)}
- {c=sc($2);e=el($3);p=$1;$1="";$2="";$3="";sub(/^ +/,""); if(e>300&&c>60) printf "%.1f\t%s\t%d\t%.1f\t%s\n",c/e*100,nm($0),c/60,e/3600,p}' | sort -rn | head -12 | while IFS=$'\t' read -r r n m h p; do put "- $(real "$n" "$p") (PID $p): average $r%, $m minutes of processor time in $h hours"; done
+ {c=sc($2);e=el($3);p=$1;$1="";$2="";$3="";sub(/^ +/,""); if(e>300&&c>60) printf "%.1f\t%s\t%d\t%.1f\t%s\n",c/e*100,nm($0),c/60,e/3600,p}' | sort -rn | head -12 > "$TMP/long"
+while IFS=$'\t' read -r r n m h p; do put "- $(real "$n" "$p") (PID $p): average $r%, $m minutes of processor time in $h hours"; done < "$TMP/long"
+[ -s "$TMP/long" ] || put "- none"
 
 put ""; put "Using the most energy right now (higher drains the battery faster):"
 lim 25 top -l 2 -s 3 -n 10 -o power -stats command,power 2>/dev/null | awk '/^COMMAND/{n++;next} n==2&&NF>1{p=$NF;$NF="";sub(/ +$/,"");if(p+0>0)print "- "$0": "p}' | or0 "- not readable" >> "$OUT"
@@ -195,10 +197,10 @@ sec "Stuck or crashing"
 Z="$(ps -axo stat=,pid=,comm= | awk '$1~/^Z/{n++}END{print n+0}')"
 put "Dead processes not cleaned up: $Z"
 put "Paused or blocked processes:"
-ps -axo stat=,pid=,etime=,comm= | awk '$1~/^[TU]/{print "- "$0}' | head -8 | or0 "- none" >> "$OUT"
+ps -axo stat=,pid=,etime=,comm= | awk '$1~/^[TU]/&&!/\/(mds|mds_stores|mdworker|mdworker_shared|PerfPowerServices)$/{print "- "$0}' | head -8 | or0 "- none" >> "$OUT"
 put "Crash and freeze reports in the last 14 days, by app:"
 find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports -maxdepth 1 -type f -mtime -14 \( -name '*.ips' -o -name '*.crash' -o -name '*.hang' -o -name '*.spin' -o -name '*.diag' \) 2>/dev/null \
- | sed -E 's#.*/##; s/[-_][0-9]{4}-[0-9]{2}-[0-9]{2}.*\.([a-z]+)$/ (\1)/' | sort | uniq -c | sort -rn | head -15 | sed 's/^ */- /' >> "$OUT"
+ | sed -E 's#.*/##; s/[-_][0-9]{4}-[0-9]{2}-[0-9]{2}.*\.([a-z]+)$/ (\1)/' | sort | uniq -c | sort -rn | head -15 | sed 's/^ */- /' | or0 "- none" >> "$OUT"
 put "Note: .ips and .crash are crashes, .hang and .spin are freezes, .diag means it used too much processor or disk"
 
 # ------------------------------------------------------------------ macOS updates
@@ -227,6 +229,7 @@ behind() { local v; grep -qiF "$1/" "$TMP/starts" && return 0; v="$(printf '%s' 
   case "$v" in ''|com.microsoft|com.google|com.apple|com.adobe|com.electron|com.github|com.bitdefender|*[!A-Za-z0-9.-]*) v="$2";; esac
   [ -n "$v" ] && awk -F'|' -v v="$v" 'BEGIN{v=tolower(v)} {l=tolower($1)} l==v||index(l,v".")==1{f=1} END{exit !f}' "$TMP/starts"; }
 find /Applications "$HOME/Applications" -maxdepth 2 -name '*.app' -prune 2>/dev/null | sort | while IFS= read -r a; do
+  [ -L "$a" ] && continue   # a shortcut to another app
   i="$a/Contents/Info.plist"; src="other"
   [ -d "$a/Wrapper" ] && { i="$(ls -d "$a"/Wrapper/*.app/Info.plist 2>/dev/null | head -1)"; src="store"; }
   [ -f "$i" ] || continue
@@ -281,6 +284,8 @@ function judge(apps,feeds,store,cm){ const up=[],ok=[],no=[]; const maj=v=>parts
     const d=cmp(s.v,a.ver); if(d>0&&!s.mac&&maj(s.v)!==maj(a.ver)){ no.push({a,why:'the App Store shows only the iPhone version number, so look in App Store > Updates'}); continue; } (d>0?up:ok).push({a,to:s.v,how:'App Store'}); continue; }
   const f=feeds[a.id]; if(f){ const newer=f.build&&a.build?cmp(f.build,a.build)>0:cmp(f.short||f.build,a.ver)>0; let to=f.short||f.build; if(newer&&f.short&&cmp(f.short,a.ver)===0) to=f.short+' (build '+f.build+')'; (newer?up:ok).push({a,to,how:'the app itself'}); continue; }
   const c=cm.f[a.file.toLowerCase()]||cm.n[a.name.toLowerCase()]||cm.i[String(a.id).toLowerCase()];
+  const test=/alpha|beta|preview|nightly|[-.\d]rc[-.\d]/i;
+  if(c&&test.test(c.ver)&&!test.test(a.ver)){ no.push({a,why:'only a test version is newer'}); continue; }
   if(c&&c.ver!=='latest'){ const bl=a.build||''; const pa=parts(a.ver); const eq=cmp(c.ver,a.ver)<=0||(pa.length>=3&&String(parts(c.ver).slice(0,pa.length))===String(pa))||bl===c.ver||c.full.split(',').includes(bl)||(bl.includes('.')&&maj(bl)===maj(c.ver)&&cmp(c.ver,bl)<=0);
     (eq?ok:up).push({a,to:c.ver,how:'public version list'+(c.auto?', updates itself when reopened':'')}); continue; }
   no.push({a,why:'no update source found'}); } return {up,ok,no}; }
@@ -299,12 +304,12 @@ function run(v){ const d=v[0]; const all=read(d+'/apps').split('\n').filter(Bool
   let cm={f:{},n:{},i:{}},cl=''; try{ cm=casks(JSON.parse(read(d+'/casks.json'))); }catch(e){ cl='The public version list could not be downloaded, so fewer apps were checked.\n'; }
   const r=judge(apps,feeds,store,cm); const mb=k=>k>=1048576?(k/1048576).toFixed(1)+' GB':Math.round(k/1024)+' MB';
   return 'Apps found (Apple apps left out): '+apps.length+'\n'+cl+'\nUPDATE LIKELY AVAILABLE ('+r.up.length+'):\n'+(r.up.map(x=>'- '+x.a.name+': '+x.a.ver+' -> '+x.to+' | source: '+x.how+' | last opened: '+x.a.used).join('\n')||'- none')+
-  '\n\nUP TO DATE ('+r.ok.length+'):\n'+r.ok.map(x=>x.a.name+' '+x.a.ver).join(', ')+'\n\nCOULD NOT CHECK ('+r.no.length+'):\n'+(r.no.map(x=>'- '+x.a.name+' '+x.a.ver+' ('+x.why+')').join('\n')||'- none')+'\n\n'+idle(all,mb); }
+  '\n\nUP TO DATE ('+r.ok.length+'):\n'+(r.ok.map(x=>x.a.name+' '+x.a.ver).join(', ')||'- none')+'\n\nCOULD NOT CHECK ('+r.no.length+'):\n'+(r.no.map(x=>'- '+x.a.name+' '+x.a.ver+' ('+x.why+')').join('\n')||'- none')+'\n\n'+idle(all,mb); }
 function idle(all,mb){ const x=unused(all,Date.now()); const sum=l=>mb(l.reduce((t,a)=>t+a.kb,0));
   const row=a=>'- '+a.name+': '+mb(a.kb)+' | last opened: '+(day(a.used)?a.used:'no record')+' | own files last changed: '+(a.sign||'none found')+(day(a.added)?' | installed or updated: '+a.added:'')+(a.bg?' | STILL STARTS IN THE BACKGROUND':'')+(a.dir?' | in folder: '+a.dir+(suite.has(a.dir)?', where another app is in use, so it may be a part of that one':''):'');
   const live=day=>day&&Date.now()-Date.parse(day)<60*864e5; const suite=new Set(all.filter(a=>a.dir&&(a.run||a.bg||live(day(a.used)?a.used:''))).map(a=>a.dir));
-  const by={}; for(const a of all) if(a.id) (by[a.id]=by[a.id]||[]).push(a); const twice=Object.values(by).filter(l=>l.length>1);
-  const list=l=>{ const b=l.filter(a=>a.kb>=20480||a.bg),t=l.filter(a=>!b.includes(a)); return (b.slice(0,30).map(row).join('\n')||'- none')+(t.length?'\n- small ones, under 20 MB: '+t.map(a=>a.name).join(', '):''); };
+  const by={}; for(const a of all) if(a.id) (by[a.id]=by[a.id]||[]).push(a); const twice=Object.values(by).filter(l=>l.length>1&&l.every(a=>a.file===l[0].file)&&!/^(org\.python\.|com\.apple\.)/.test(l[0].id));   // Python and Xcode are often kept in several versions on purpose
+  const list=l=>{ const b=l.filter(a=>a.kb>=20480||a.bg),t=l.filter(a=>!b.includes(a)); return (b.slice(0,30).map(row).join('\n')||'- none')+(t.length?'\n- small ones, under 20 MB: '+[...new Set(t.map(a=>a.name))].join(', '):''); };
   return (twice.length?'## Apps installed more than once\n'+twice.map(l=>'- '+l[0].name+': '+l.map(a=>a.ver+' in '+a.loc).join(' and ')+' | keep the newest').join('\n')+'\n\n':'')+'## Apps you may not use\nOpen now or opened in the last 60 days: '+x.used+' apps\n\nLIKELY UNUSED, no sign of use for 60 days or more ('+x.un.length+' apps, '+sum(x.un)+'), biggest first:\n'+list(x.un)+
   '\n\nCANNOT TELL, macOS kept no opening date ('+x.hm.length+' apps, '+sum(x.hm)+'), so ask when they last used each:\n'+list(x.hm); }
 JS
