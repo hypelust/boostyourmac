@@ -1,25 +1,19 @@
 name: Test on real Macs
 
+# Started by hand before a release (Actions > Test on real Macs > Run workflow).
+# Not on every change: GitHub's Macs are often busy, and it reports a full queue as a failure.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        # Intel test machines are rare, so that one runs only when started by hand
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-15","macos-26","macos-15-intel"]' || '["macos-15","macos-26"]') }}
+        os: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
