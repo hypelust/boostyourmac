@@ -17,7 +17,7 @@ Boost Your Mac gives Claude two small tools and the judgment to use them. The fi
 - **No scare score.** No invented health number. If your Mac is fine, it says so.
 - **Nothing stays running.** There is no app, no menu bar icon and no subscription. It runs when you start it.
 - **You can read all of it.** The tools are two plain scripts. Your report stays on your Mac until you ask Claude to read it.
-- **It's tested on real Macs.** Every change runs on Apple silicon and Intel Macs before you get it.
+- **It's tested on real Macs.** Every change runs on Apple silicon Macs with macOS 15 and macOS 26. It has also passed on an Intel Mac.
 
 ## What it checks
 
