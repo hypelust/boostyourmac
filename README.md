@@ -2,8 +2,6 @@
 
 A skill for Claude that checks, cleans and tunes a Mac, without a paid cleaner app and without anything running in the background.
 
-![Test on real Macs](https://github.com/hypelust/boostyourmac/actions/workflows/test.yml/badge.svg)
-
 ![Two steps. First, a small window runs Boost Check, which is read only. Then a result: the Mac is healthy, one thing needs you, a backup, and a short list of space you could free, such as iPhone simulators and old Claude Code chats.](assets/example.webp)
 
 *Example with made-up numbers.*
@@ -17,7 +15,7 @@ Boost Your Mac gives Claude two small tools and the judgment to use them. The fi
 - **No scare score.** No invented health number. If your Mac is fine, it says so.
 - **Nothing stays running.** There is no app, no menu bar icon and no subscription. It runs when you start it.
 - **You can read all of it.** The tools are two plain scripts. Your report stays on your Mac until you ask Claude to read it.
-- **It's tested on real Macs.** Every change runs on Apple silicon Macs with macOS 15 and macOS 26. It has also passed on an Intel Mac.
+- **It's tested on real Macs.** Version 2.5 passed on Apple silicon Macs with macOS 15 and macOS 26, and on an Intel Mac.
 
 ## What it checks
 
