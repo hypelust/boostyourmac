@@ -1,0 +1,9 @@
+name: Idea
+description: Something it should check, explain or clear
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do, and when would you use it?
+    validations:
+      required: true

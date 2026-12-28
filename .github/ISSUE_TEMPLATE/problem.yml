@@ -1,0 +1,33 @@
+name: Something went wrong
+description: A tool stopped, showed a wrong result, or cleared something it shouldn't have
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Don't paste the whole report.** It holds names of your files, apps and devices. Copy only the lines that matter.
+        If something was cleared by mistake, look in the Trash first. Don't empty it.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool?
+      options: [Boost Check, Boost Clean, The skill in Claude]
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac and macOS version
+      placeholder: MacBook Air M2, macOS 26.1
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: lines
+    attributes:
+      label: The lines from the window or report that show it
+      description: Remove anything private first.
