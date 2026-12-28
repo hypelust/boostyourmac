@@ -1,8 +1,10 @@
 #!/bin/bash
-# Boost Check: reads the health of this Mac and writes a report. Version 2.4
+# Boost Check: reads the health of this Mac and writes a report. Version 2.5
 # It only looks. It never deletes, moves, installs, updates or changes a setting.
 # Double-click it, wait about 4 minutes, then ask Claude to read the report.
 
+[ "$(uname)" = Darwin ] || { echo "  This only works on a Mac."; exit 1; }
+[ "$(id -u)" -ne 0 ] || { echo "  Run this as yourself, not with sudo."; exit 1; }
 cd "$(dirname "$0")" || exit 1
 HERE="$PWD"
 export LC_ALL=en_US.UTF-8 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
@@ -21,7 +23,8 @@ put()  { printf '%s\n' "$*" >> "$OUT"; }
 lim()  { local t=$1; shift; "$@" & local p=$!; ( sleep "$t"; kill "$p" ) >/dev/null 2>&1 & local w=$!
          wait "$p" 2>/dev/null; local r=$?; kill "$w" >/dev/null 2>&1; wait "$w" 2>/dev/null; return $r; }
 gb()   { awk -v k="$1" 'BEGIN{ if(k=="") print "not readable"; else if(k>=1048576) printf "%.1f GB\n",k/1048576; else printf "%.0f MB\n",k/1024 }'; }
-sizek(){ lim "${2:-40}" du -skx -I '*.photoslibrary' "$1" 2>/dev/null | awk 'END{print $1}'; }
+DI=(-I '*.photoslibrary'); du -sk -I x "$TMP" >/dev/null 2>&1 || DI=()   # older macOS can't skip by name
+sizek(){ lim "${2:-40}" du -skx "${DI[@]}" "$1" 2>/dev/null | awk 'END{print $1}'; }
 
 or0()  { local t; t="$(cat)"; if [ -n "$(printf '%s' "$t" | tr -d '[:space:]')" ]; then printf '%s\n' "$t"; else printf '%s\n' "$1"; fi; }
 # real name of a process that hides behind a generic name
@@ -35,7 +38,7 @@ echo; echo "  BOOST CHECK (read only, nothing is changed)"; echo
 echo "  If macOS asks whether Terminal may look in a folder or use System Events, click Allow."; echo
 
 put "BOOST CHECK REPORT"
-put "Script version: 2.4"
+put "Script version: 2.5"
 put "Made: $(date '+%A %d %B %Y, %H:%M')"
 
 # ------------------------------------------------------------------ This Mac
@@ -78,7 +81,7 @@ sort -rn "$TMP/sizes" | head -18 | while IFS=$'\t' read -r k n; do put "- $n: $(
 put ""; put "What is inside the biggest ones:"
 sort -rn "$TMP/sizes" | awk -F'\t' '$1>4194304' | head -6 | while IFS=$'\t' read -r k n; do
   d="${n/#\~/$HOME}"; put "$n"; dep=2; [ "$n" = "/Applications" ] && dep=1
-  lim 90 du -kx -d "$dep" -I '*.photoslibrary' "$d" 2>/dev/null | sort -rn | awk -F'\t' -v d="$d" '$2!=d' | head -10 | while IFS=$'\t' read -r a b; do put "   - ${b#"$d"/}: $(gb "$a")"; done
+  lim 90 du -kx -d "$dep" "${DI[@]}" "$d" 2>/dev/null | sort -rn | awk -F'\t' -v d="$d" '$2!=d' | head -10 | while IFS=$'\t' read -r a b; do put "   - ${b#"$d"/}: $(gb "$a")"; done
 done
 put "Not measured, because macOS protects them: Pictures, Music, Mail, iPhone backups"
 T="$(sizek "$HOME/.Trash" 20)"; if ls "$HOME/.Trash" >/dev/null 2>&1; then put "Trash: $(gb "$T")"; else put "Trash: not readable without Full Disk Access"; fi
@@ -141,8 +144,9 @@ find "$HOME/Library/Preferences" -maxdepth 1 -name '*.plist' -size +0 -exec plut
 
 # ------------------------------------------------------------------ Duplicates
 sec "Duplicate files"
-find "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Movies" -type f -size +20M -not -path '*library/*' -not -path '*/.git/*' -not -path '*/node_modules/*' -print0 2>/dev/null \
- | xargs -0 stat -f '%z|%N' 2>/dev/null | sort -t'|' -k1,1nr > "$TMP/sz"
+# files that are only in iCloud take no space here, so they are skipped: reading them would download them
+lim 120 find "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Movies" -type f -size +20M -not -path '*library/*' -not -path '*/.git/*' -not -path '*/node_modules/*' -print0 2>/dev/null \
+ | xargs -0 stat -f '%b|%z|%N' 2>/dev/null | awk -F'|' '$1*512>=$2/2{sub(/^[0-9]+\|/,"");print}' | sort -t'|' -k1,1nr > "$TMP/sz"
 awk '{split($0,a,"|");c[a[1]]++;l[NR]=$0}END{for(i=1;i<=NR;i++){split(l[i],a,"|");if(c[a[1]]>1)print l[i]}}' "$TMP/sz" | head -400 | while IFS= read -r x; do
   z="${x%%|*}"; f="${x#*|}"; h="$({ head -c 4194304 "$f"; tail -c 1048576 "$f"; } 2>/dev/null | md5 -q)"; printf '%s|%s|%s\n' "$z" "$h" "$f"; done > "$TMP/hs"
 awk -v H="$HOME" '{split($0,a,"|");k=a[1]"|"a[2];f=substr($0,length(k)+2);sub(H,"~",f);if(!(k in n))o[++q]=k;n[k]++;p[k]=p[k]"\n     "f}
@@ -226,7 +230,7 @@ find /Applications "$HOME/Applications" -maxdepth 2 -name '*.app' -prune 2>/dev/
   i="$a/Contents/Info.plist"; src="other"
   [ -d "$a/Wrapper" ] && { i="$(ls -d "$a"/Wrapper/*.app/Info.plist 2>/dev/null | head -1)"; src="store"; }
   [ -f "$i" ] || continue
-  b="$($PB -c 'Print :CFBundleIdentifier' "$i" 2>/dev/null)"
+  b="$($PB -c 'Print :CFBundleIdentifier' "$i" 2>/dev/null | tr -cd 'A-Za-z0-9._-')"   # used in file names later, so only safe characters
   case "$b" in com.apple.garageband*|com.apple.iMovieApp|com.apple.iWork.*|com.apple.dt.Xcode|com.apple.FinalCut*|com.apple.logic*|com.apple.motionapp|com.apple.Compressor|com.apple.mainstage*|com.apple.Playgrounds*) src="apple";; com.apple.*) continue;; esac
   v="$($PB -c 'Print :CFBundleShortVersionString' "$i" 2>/dev/null)"
   n="$($PB -c 'Print :CFBundleVersion' "$i" 2>/dev/null)"
@@ -243,7 +247,7 @@ done
 say "  asking each app's own update page"
 mkdir -p "$TMP/feeds"; c=0
 while IFS='|' read -r name b v n src f u k rest; do
-  case "$f" in https://*) curl -fsSL -m 12 --max-filesize 8000000 -A 'BoostCheck/2.4' "$f" -o "$TMP/feeds/$b.xml" >/dev/null 2>&1 & c=$((c+1)); [ $((c%8)) -eq 0 ] && wait;; esac
+  case "$f" in https://*) curl -fsSL -m 12 --max-filesize 8000000 -A 'BoostCheck/2.5' "$f" -o "$TMP/feeds/$b.xml" >/dev/null 2>&1 & c=$((c+1)); [ $((c%8)) -eq 0 ] && wait;; esac
 done < "$TMP/apps"; wait
 IDS="$(awk -F'|' '$5=="store"{print $2}' "$TMP/apps" | paste -sd, -)"
 if [ -n "$IDS" ]; then
