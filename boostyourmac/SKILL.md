@@ -63,6 +63,8 @@ Processor figures are of one core. On an 18 core Mac, 100% is about 5% of the ma
 - Crashes of Apple services with names like `intelligencetasksd` or `spotlightknowledged` are Apple's to fix. Mention them only if the person sees messages or slowness.
 - "Superhuman" processes marked "part of Grammarly" are Grammarly's own windows. They run even with Superhuman Go off.
 - `~/.claude/projects` holds Claude Code chat history, not the person's images or project files, and its `memory` folders hold saved notes. Never suggest deleting a whole project folder or `claude purge`, because both delete the notes too. Chats started in the Claude app never expire by themselves, so this folder can reach tens of gigabytes. Clear old ones with Boost Clean option 5.
+- "Other disk images" are not junk, whatever a cleaner app calls them. Cleaner apps count .img and .iso files as installers, but one can be the only copy of a memory card, a disc or an old drive. Look at the folder it is in, say what it seems to be, and never suggest removing it to save space unless the person knows what it is and has another copy.
+- "Left by removed apps" is a guess from names. Look up a name you don't know, and don't spend their time on small ones: they do no harm. An app that is gone but still holds hundreds of megabytes is worth a line.
 - Duplicates are likely, not certain, and both copies may be needed.
 - Big cache is normal. Clear it when space is short or one app misbehaves, not as a habit.
 - A "bash" or script item may be the person's own. Read its path before calling it suspicious.
