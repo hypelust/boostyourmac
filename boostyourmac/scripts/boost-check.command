@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boost Check: reads the health of this Mac and writes a report. Version 2.6
+# Boost Check: reads the health of this Mac and writes a report. Version 2.7
 # It only looks. It never deletes, moves, installs, updates or changes a setting.
 # Double-click it, wait about 4 minutes, then ask Claude to read the report.
 
@@ -44,7 +44,7 @@ echo "  If macOS asks whether Terminal may look in a folder or use System Events
   echo "  To fix it for next time: System Settings > Privacy & Security > Files & Folders > Terminal > turn on Desktop Folder."; echo; }
 
 put "BOOST CHECK REPORT"
-put "Script version: 2.6"
+put "Script version: 2.7"
 put "Made: $(date '+%A %d %B %Y, %H:%M')"
 
 # ------------------------------------------------------------------ This Mac
@@ -111,7 +111,13 @@ put "Screenshots on the Desktop: $(find "$HOME/Desktop" -maxdepth 1 -iname 'scre
 put "macOS installers in Applications: $(find /Applications -maxdepth 1 -name 'Install macOS*' 2>/dev/null | sed 's#.*/##' | paste -sd, - | or0 none)"
 put "Folders of deleted users: $(ls '/Users/Deleted Users' 2>/dev/null | paste -sd, - | or0 none)"
 B="$HOME/Library/Application Support/MobileSync/Backup"; if ls "$B" >/dev/null 2>&1; then put "iPhone and iPad backups on this Mac: $(ls "$B" | wc -l | tr -d ' '), $(gb "$(sizek "$B" 60)")"; else put "iPhone and iPad backups on this Mac: none, or not readable without Full Disk Access"; fi
-put "Installers left in Downloads (.dmg, .pkg, .iso): $(find "$HOME/Downloads" -maxdepth 2 \( -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.iso' \) 2>/dev/null | wc -l | tr -d ' ')"
+# lists files of the given kinds in the personal folders: total first, then the biggest
+kinds() { local t="$1" m="$2"; shift 2; lim 60 find "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Movies" "$HOME/Library/iTunes" -type f \( "$@" \) -not -path '*/node_modules/*' -not -path '*/.git/*' -print0 2>/dev/null > "$TMP/kinds"
+  : > "$TMP/kinds2"; while IFS= read -r -d '' f; do printf '%s\t%s\n' "$(stat -f %z "$f" 2>/dev/null)" "$f"; done < "$TMP/kinds" | sort -rn > "$TMP/kinds2"
+  put "$t: $(awk -F'\t' '{n++;s+=$1}END{printf "%d, %.1f GB",n,s/1e9}' "$TMP/kinds2")"
+  head -"$m" "$TMP/kinds2" | while IFS=$'\t' read -r b f; do put "- $(gb $((b/1024))) | ${f/#$HOME/~}"; done; }
+kinds "Installers you may still have (.dmg, .pkg, .xip, iPhone updates)" 10 -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.mpkg' -o -iname '*.xip' -o -iname '*.ipsw'
+kinds "Other disk images (.img, .iso and similar), NOT junk: one can be the only copy of a memory card, disc or old drive" 6 -iname '*.img' -o -iname '*.iso' -o -iname '*.cdr' -o -iname '*.toast' -o -iname '*.sparseimage'
 
 # ------------------------------------------------------------------ Cache
 sec "Cache and temporary files"
@@ -198,6 +204,27 @@ put ""; put "Using the most energy right now (higher drains the battery faster):
 lim 25 top -l 2 -s 3 -n 10 -o power -stats command,power 2>/dev/null | awk '/^COMMAND/{n++;next} n==2&&NF>1{p=$NF;$NF="";sub(/ +$/,"");if(p+0>0)print "- "$0": "p}' | or0 "- not readable" >> "$OUT"
 put ""; put "Browser pages open: Chrome $(ps -axo comm= | grep -c 'Google Chrome.*Helper (.*Renderer)'), Safari $(ps -axo comm= | grep -c 'com.apple.WebKit.WebContent') (approximate, some belong to other apps)"
 
+put ""; put "Browser extensions (each one runs in the pages you open):"
+A="$HOME/Library/Application Support"; : > "$TMP/ext"
+for p in "Chrome|$A/Google/Chrome" "Edge|$A/Microsoft Edge" "Brave|$A/BraveSoftware/Brave-Browser" "Arc|$A/Arc/User Data" "Vivaldi|$A/Vivaldi" "Chromium|$A/Chromium"; do
+  for m in "${p#*|}"/*/Extensions/*/*/manifest.json; do [ -f "$m" ] && printf '%s\t%s\n' "${p%%|*}" "$m" >> "$TMP/ext"; done; done
+for m in "$A/Firefox/Profiles"/*/extensions.json; do [ -f "$m" ] && printf 'Firefox\t%s\n' "$m" >> "$TMP/ext"; done
+cat > "$TMP/ext.js" <<'JS'
+ObjC.import('Foundation');
+const read=p=>{const s=$.NSString.stringWithContentsOfFileEncodingError(p,4,null); return s.isNil()?'':s.js;};
+const json=p=>{ try{ return JSON.parse(read(p).replace(/^\uFEFF/,'')); }catch(e){ return null; } };
+function run(v){ const by={}; const add=(b,n)=>{ if(n) (by[b]=by[b]||new Set()).add(String(n).replace(/\s+/g,' ').trim().slice(0,60)); };
+  for(const l of read(v[0]).split('\n').filter(Boolean)){ const i=l.indexOf('\t'),b=l.slice(0,i),f=l.slice(i+1),j=json(f); if(!j) continue;
+    if(b==='Firefox'){ for(const a of j.addons||[]) if(a.type==='extension'&&a.location==='app-profile') add(b,((a.defaultLocale||{}).name||a.id)+(a.active?'':' (off)')); continue; }
+    if(j.theme) continue; let n=j.name||''; const k=/^__MSG_(.+)__$/.exec(n);
+    if(k){ const d=f.replace(/manifest\.json$/,'')+'_locales/'; const m=json(d+(j.default_locale||'en')+'/messages.json')||json(d+'en/messages.json')||{}; const h=Object.keys(m).find(x=>x.toLowerCase()===k[1].toLowerCase()); n=h?m[h].message:f.split('/').slice(-3)[0]; }
+    add(b,n); }
+  return Object.keys(by).map(b=>'- '+b+' ('+by[b].size+'): '+[...by[b]].sort().join(', ')).join('\n'); }
+JS
+{ lim 20 osascript -l JavaScript "$TMP/ext.js" "$TMP/ext" 2>/dev/null
+  for k in web-extension extension content-blocker; do lim 10 pluginkit -m -p "com.apple.Safari.$k" 2>/dev/null; done | sed 's/^[-+!?= ]*//; s/(.*//' | sort -u | grep . | paste -sd, - | sed 's/,/, /g; s/^/- Safari: /'
+} | grep . | or0 "- none found" >> "$OUT"
+
 # ------------------------------------------------------------------ Stuck
 sec "Stuck or crashing"
 Z="$(ps -axo stat=,pid=,comm= | awk '$1~/^Z/{n++}END{print n+0}')"
@@ -258,7 +285,7 @@ done
 say "  asking each app's own update page"
 mkdir -p "$TMP/feeds"; c=0
 while IFS='|' read -r name b v n src f u k rest; do
-  case "$f" in https://*) curl -fsSL -m 12 --max-filesize 8000000 -A 'BoostCheck/2.6' "$f" -o "$TMP/feeds/$b.xml" >/dev/null 2>&1 & c=$((c+1)); [ $((c%8)) -eq 0 ] && wait;; esac
+  case "$f" in https://*) curl -fsSL -m 12 --max-filesize 8000000 -A 'BoostCheck/2.7' "$f" -o "$TMP/feeds/$b.xml" >/dev/null 2>&1 & c=$((c+1)); [ $((c%8)) -eq 0 ] && wait;; esac
 done < "$TMP/apps"; wait
 IDS="$(awk -F'|' '$5=="store"{print $2}' "$TMP/apps" | paste -sd, -)"
 if [ -n "$IDS" ]; then
@@ -331,6 +358,23 @@ for b in /opt/homebrew/bin/brew /usr/local/bin/brew "$HOME/.homebrew/bin/brew"; 
   put ""; put "Homebrew tools that are behind (from its last refresh):"
   HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 lim 60 "$b" outdated --verbose 2>/dev/null | head -40 | sed 's/^/- /' | or0 "- none listed" >> "$OUT"; break
 done
+
+# ------------------------------------------------------------------ Leftovers
+sec "Left by removed apps"
+# folders and settings named after an app, whose maker has nothing installed or starting on this Mac
+{ awk -F'|' '{print $2}' "$TMP/apps"; awk -F'|' '{print $1}' "$TMP/starts"; } 2>/dev/null | tr 'A-Z' 'a-z' | awk -F. 'NF>1{print $1"."$2}' | sort -u > "$TMP/makers"
+[ -d "/Applications/Grammarly Desktop.app" ] && echo com.superhuman >> "$TMP/makers"
+for d in "Application Support" Caches HTTPStorages Logs Preferences "Saved Application State" WebKit; do for p in "$HOME/Library/$d"/*; do
+  n="${p##*/}"; n="${n%.plist}"; n="${n%.savedState}"; n="${n%.binarycookies}"; printf '%s|%s|%s\n' "$n" "$d" "$p"; done; done 2>/dev/null \
+  | awk -F'|' 'NR==FNR{m[$1]=1;next} { l=tolower($1); if(l !~ /^[a-z][a-z]+\.[a-z0-9_-]+\.[a-z0-9._-]+$/) next; split(l,a,"."); k=a[1]"."a[2]
+      if(k in m || k ~ /^(com\.apple|group\.com|org\.sparkle-project|com\.plausiblelabs|com\.crashlytics|io\.sentry|com\.onevcat|org\.cups|org\.python|com\.googlecode)$/) next; print a[1]"."a[2]"."a[3]"|"$2"|"$3 }' "$TMP/makers" - > "$TMP/left"
+cut -d'|' -f1 "$TMP/left" | sort -u | head -150 | while IFS= read -r g; do s=0; w=""; y=0
+  while IFS='|' read -r _ d p; do k="$(sizek "$p" 15)"; s=$((s+${k:-0})); t="$(stat -f %m "$p" 2>/dev/null)"; [ "${t:-0}" -gt "$y" ] && y=$t; case ", $w," in *", $d,"*) ;; *) w="${w:+$w, }$d";; esac; done < <(awk -F'|' -v g="$g" '$1==g' "$TMP/left")
+  printf '%s\t%s\t%s\t%s\n' "$s" "$g" "$y" "$w"; done | sort -rn > "$TMP/left2"
+put "Names found: $(grep -c . "$TMP/left2"), together $(gb "$(awk '{s+=$1}END{print s+0}' "$TMP/left2")")"
+head -25 "$TMP/left2" | while IFS=$'\t' read -r s g y w; do put "- $g: $([ "$s" -ge 1024 ] && gb "$s" || echo "$s KB") | last changed: $(date -r "$y" +%Y-%m-%d 2>/dev/null) | in: $w"; done
+[ -s "$TMP/left2" ] || put "- none"
+put "Note: likely, not certain. A name can belong to a part of another app, so look it up first. Small ones do no harm"
 
 # ------------------------------------------------------------------ Background
 sec "Login and background items"
