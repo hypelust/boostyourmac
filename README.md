@@ -98,6 +98,7 @@ Claude puts both tools in a `Boost Your Mac` folder on your Desktop. Double-clic
 
 - To compare versions, the check asks each app's own update page, Apple and the public Homebrew list. Those servers can see which app you asked about, as with any update check. Your report and your files are never sent.
 - The report holds names of your files, apps and devices. Don't post it publicly.
+- If your Mac won't let the check save in its own folder, the report goes to your home folder instead, and it's copied so you can paste it to Claude.
 - Files that are only in iCloud are left alone, so the check never downloads them.
 - On a Mac that isn't set to English, some lines, such as battery and Wi-Fi, may be missing.
 - If something looks wrong on your Mac, [open an issue](https://github.com/hypelust/boostyourmac/issues/new/choose).
