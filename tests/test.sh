@@ -49,7 +49,7 @@ mkdir -p "$W/tool"; cp "$S/boost-check.command" "$W/tool/"; T0=$(date +%s)
 HOME="$REAL" /bin/bash "$W/tool/boost-check.command" > "$W/out" 2>"$W/err"; echo "took $(( $(date +%s) - T0 )) seconds"
 R="$(ls "$W/tool/Reports/"*.txt 2>/dev/null | head -1)"
 ok "writes a complete report" '[ -n "$R" ] && [ "$(tail -1 "$R")" = "END OF REPORT" ]'
-for x in "This Mac" "Storage" "Cache and temporary files" "AI and developer files" "Duplicate files" "Battery and heat" "Memory" "Processor" "Stuck or crashing" "macOS updates" "App updates" "Apps you may not use" "Login and background items" "Network" "Safety settings"; do ok "has the part: $x" 'grep -qxF "## $x" "$R"'; done
+for x in "This Mac" "Storage" "Cache and temporary files" "AI and developer files" "Duplicate files" "Battery and heat" "Memory" "Processor" "Stuck or crashing" "macOS updates" "App updates" "Apps you may not use" "Left by removed apps" "Login and background items" "Network" "Safety settings"; do ok "has the part: $x" 'grep -qxF "## $x" "$R"'; done
 ok "the app check worked" '! grep -q "App check failed" "$R"'
 ok "no empty lists" '! grep -A1 -E ":$" "$R" | grep -q "^$"'
 ok "reads the free space" 'grep -qE "^Free percent \(Finder\): [0-9]+%" "$R"'
