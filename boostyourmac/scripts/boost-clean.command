@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boost Clean: clears cache and runs small fixes, only the ones you pick. Version 2.5
+# Boost Clean: clears cache and runs small fixes, only the ones you pick. Version 2.6
 # Cache and old chats go to the Trash, so you can still get them back until you empty it. Simulators are removed for good.
 # It never touches documents, photos, app data, passwords or anything made by Apple.
 

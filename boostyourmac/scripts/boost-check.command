@@ -1,5 +1,5 @@
 #!/bin/bash
-# Boost Check: reads the health of this Mac and writes a report. Version 2.5
+# Boost Check: reads the health of this Mac and writes a report. Version 2.6
 # It only looks. It never deletes, moves, installs, updates or changes a setting.
 # Double-click it, wait about 4 minutes, then ask Claude to read the report.
 
@@ -12,7 +12,11 @@ STAMP="$(date '+%Y-%m-%d %H%M')"
 mkdir -p "$HERE/Reports"
 TMP="$(mktemp -d /tmp/maccheck.XXXXXX)"
 OUT="$TMP/report.txt"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP"; [ -z "$READY" ] || [ -s "$F" ] || echo "NOT FINISHED. This check was stopped or could not be saved here." >&8' EXIT
+# The report file is opened now and filled at the end. macOS or an antivirus can refuse to open a new file later,
+# after the check has read thousands of files, but a file that is already open stays open.
+F="$HERE/Reports/Mac report $STAMP.txt"; [ -e "$F" ] && F="$HERE/Reports/Mac report $STAMP $(date +%S).txt"
+READY=""; { : > "$F"; } 2>/dev/null && { exec 8>> "$F"; } 2>/dev/null && READY=1
 renice -n 10 -p $$ >/dev/null 2>&1   # runs at low priority, so the Mac stays quick while it checks
 : > "$OUT"
 
@@ -36,9 +40,11 @@ real() { local n="$1" p="$2" x; case "$n" in
 clear 2>/dev/null
 echo; echo "  BOOST CHECK (read only, nothing is changed)"; echo
 echo "  If macOS asks whether Terminal may look in a folder or use System Events, click Allow."; echo
+[ -n "$READY" ] || { echo "  Your Mac won't let Terminal save in this folder. The check still runs, and the report will be saved in your home folder."
+  echo "  To fix it for next time: System Settings > Privacy & Security > Files & Folders > Terminal > turn on Desktop Folder."; echo; }
 
 put "BOOST CHECK REPORT"
-put "Script version: 2.5"
+put "Script version: 2.6"
 put "Made: $(date '+%A %d %B %Y, %H:%M')"
 
 # ------------------------------------------------------------------ This Mac
@@ -225,9 +231,11 @@ loaded() { [ "$SYSOK" -eq 0 ] || grep -qxF "$1" "$TMP/loaded"; }
 sign() { [ -n "$1" ] || return; find "$L/Preferences/$1.plist" "$L/Saved Application State/$1.savedState" "$L/HTTPStorages/$1" "$L/WebKit/$1" \
     "$L/Application Support/$1" "$L/Application Support/$2" "$L/Logs/$2" "${UC:-/none/}$1" -maxdepth 1 ! -name .DS_Store -print0 2>/dev/null \
   | xargs -0 stat -f '%Sm' -t %Y-%m-%d 2>/dev/null | sort -r | head -1; }
-behind() { local v; grep -qiF "$1/" "$TMP/starts" && return 0; v="$(printf '%s' "$2" | cut -d. -f1,2)"
+# 0 = this app starts something by itself, 2 = something from the same maker does, which may belong to another app
+behind() { local v; grep -qiF "$1/" "$TMP/starts" && return 0
+  [ -n "$2" ] && awk -F'|' -v v="$2" 'BEGIN{v=tolower(v)} {l=tolower($1)} l==v||index(l,v".")==1{f=1} END{exit !f}' "$TMP/starts" && return 0; v="$(printf '%s' "$2" | cut -d. -f1,2)"
   case "$v" in ''|com.microsoft|com.google|com.apple|com.adobe|com.electron|com.github|com.bitdefender|*[!A-Za-z0-9.-]*) v="$2";; esac
-  [ -n "$v" ] && awk -F'|' -v v="$v" 'BEGIN{v=tolower(v)} {l=tolower($1)} l==v||index(l,v".")==1{f=1} END{exit !f}' "$TMP/starts"; }
+  [ -n "$v" ] && awk -F'|' -v v="$v" 'BEGIN{v=tolower(v)} {l=tolower($1)} l==v||index(l,v".")==1{f=1} END{exit !f}' "$TMP/starts" && return 2; return 1; }
 find /Applications "$HOME/Applications" -maxdepth 2 -name '*.app' -prune 2>/dev/null | sort | while IFS= read -r a; do
   [ -L "$a" ] && continue   # a shortcut to another app
   i="$a/Contents/Info.plist"; src="other"
@@ -241,7 +249,7 @@ find /Applications "$HOME/Applications" -maxdepth 2 -name '*.app' -prune 2>/dev/
   [ -d "$a/Contents/_MASReceipt" ] && [ "$src" != apple ] && src="store"
   [ -n "$v" ] || v="$n"
   nm="$(basename "$a" .app)"; s="$(sign "$b" "$nm")"; run=""; bg=""; box=""; dir="$(dirname "$a")"; case "$dir" in */Applications) dir="";; *) dir="$(basename "$dir")";; esac
-  grep -qF " $a/Contents/MacOS/" "$TMP/ps" && run=1; behind "$a" "$b" && bg=1; [ -d "$L/Containers/$b" ] && [ -n "$b" ] && box=1
+  grep -qF " $a/Contents/MacOS/" "$TMP/ps" && run=1; behind "$a" "$b"; case $? in 0) bg=1;; 2) bg=maker;; esac; [ -d "$L/Containers/$b" ] && [ -n "$b" ] && box=1
   d="$(mdls -raw -name kMDItemDateAdded "$a" 2>/dev/null | cut -c1-10)"
   u="$(mdls -raw -name kMDItemLastUsedDate "$a" 2>/dev/null | cut -c1-10)"; [ "$u" = "(null)" ] && u="never"
   k="$(du -skx "$a" 2>/dev/null | awk 'END{print $1}')"
@@ -250,7 +258,7 @@ done
 say "  asking each app's own update page"
 mkdir -p "$TMP/feeds"; c=0
 while IFS='|' read -r name b v n src f u k rest; do
-  case "$f" in https://*) curl -fsSL -m 12 --max-filesize 8000000 -A 'BoostCheck/2.5' "$f" -o "$TMP/feeds/$b.xml" >/dev/null 2>&1 & c=$((c+1)); [ $((c%8)) -eq 0 ] && wait;; esac
+  case "$f" in https://*) curl -fsSL -m 12 --max-filesize 8000000 -A 'BoostCheck/2.6' "$f" -o "$TMP/feeds/$b.xml" >/dev/null 2>&1 & c=$((c+1)); [ $((c%8)) -eq 0 ] && wait;; esac
 done < "$TMP/apps"; wait
 IDS="$(awk -F'|' '$5=="store"{print $2}' "$TMP/apps" | paste -sd, -)"
 if [ -n "$IDS" ]; then
@@ -298,14 +306,16 @@ function unused(apps,now){ const old=60*864e5,un=[],hm=[]; let used=0;
     un.push(a); }
   const z=(p,q)=>q.kb-p.kb; return {un:un.sort(z),hm:hm.sort(z),used}; }
 //CORE-END
-function run(v){ const d=v[0]; const all=read(d+'/apps').split('\n').filter(Boolean).map(l=>{const p=l.split('|');return{file:p[0],name:p[0].replace(/\.app$/,''),id:p[1],ver:p[2],build:p[3],src:p[4],feed:p[5],used:p[6],kb:+p[7]||0,sign:p[8]||'',run:p[9]==='1',bg:p[10]==='1',box:p[11]==='1',dir:p[12]||'',added:p[13]||'',loc:p[14]||''};});
+function run(v){ const d=v[0]; const all=read(d+'/apps').split('\n').filter(Boolean).map(l=>{const p=l.split('|');return{file:p[0],name:p[0].replace(/\.app$/,''),id:p[1],ver:p[2],build:p[3],src:p[4],feed:p[5],used:p[6],kb:+p[7]||0,sign:p[8]||'',run:p[9]==='1',bg:p[10]||'',box:p[11]==='1',dir:p[12]||'',added:p[13]||'',loc:p[14]||''};});
   const apps=all.filter(a=>a.src!=='apple'); const feeds={}; for(const a of apps) if(a.feed){const x=read(d+'/feeds/'+a.id+'.xml'); const f=x&&feed(x); if(f) feeds[a.id]=f;}
   let list=[]; for(const f of ['/store1.json','/store2.json']) try{ list=list.concat(JSON.parse(read(d+f)).results); }catch(e){} const store=storeMap(list);
   let cm={f:{},n:{},i:{}},cl=''; try{ cm=casks(JSON.parse(read(d+'/casks.json'))); }catch(e){ cl='The public version list could not be downloaded, so fewer apps were checked.\n'; }
   const r=judge(apps,feeds,store,cm); const mb=k=>k>=1048576?(k/1048576).toFixed(1)+' GB':Math.round(k/1024)+' MB';
   return 'Apps found (Apple apps left out): '+apps.length+'\n'+cl+'\nUPDATE LIKELY AVAILABLE ('+r.up.length+'):\n'+(r.up.map(x=>'- '+x.a.name+': '+x.a.ver+' -> '+x.to+' | source: '+x.how+' | last opened: '+x.a.used).join('\n')||'- none')+
   '\n\nUP TO DATE ('+r.ok.length+'):\n'+(r.ok.map(x=>x.a.name+' '+x.a.ver).join(', ')||'- none')+'\n\nCOULD NOT CHECK ('+r.no.length+'):\n'+(r.no.map(x=>'- '+x.a.name+' '+x.a.ver+' ('+x.why+')').join('\n')||'- none')+'\n\n'+idle(all,mb); }
-function idle(all,mb){ const x=unused(all,Date.now()); const sum=l=>mb(l.reduce((t,a)=>t+a.kb,0));
+function idle(all,mb){ const maker=a=>a.id.split('.').slice(0,2).join('.').toLowerCase();
+  for(const a of all) a.bg=a.bg==='1'||(a.bg==='maker'&&!all.some(o=>o.id!==a.id&&maker(o)===maker(a)));
+  const x=unused(all,Date.now()); const sum=l=>mb(l.reduce((t,a)=>t+a.kb,0));
   const row=a=>'- '+a.name+': '+mb(a.kb)+' | last opened: '+(day(a.used)?a.used:'no record')+' | own files last changed: '+(a.sign||'none found')+(day(a.added)?' | installed or updated: '+a.added:'')+(a.bg?' | STILL STARTS IN THE BACKGROUND':'')+(a.dir?' | in folder: '+a.dir+(suite.has(a.dir)?', where another app is in use, so it may be a part of that one':''):'');
   const live=day=>day&&Date.now()-Date.parse(day)<60*864e5; const suite=new Set(all.filter(a=>a.dir&&(a.run||a.bg||live(day(a.used)?a.used:''))).map(a=>a.dir));
   const by={}; for(const a of all) if(a.id) (by[a.id]=by[a.id]||[]).push(a); const twice=Object.values(by).filter(l=>l.length>1&&l.every(a=>a.file===l[0].file)&&!/^(org\.python\.|com\.apple\.)/.test(l[0].id));   // Python and Xcode are often kept in several versions on purpose
@@ -375,15 +385,17 @@ put "Backup disk set up: $(tmutil destinationinfo 2>/dev/null | awk -F': *' '/^N
 LB="$(lim 10 tmutil latestbackup 2>/dev/null | tail -1)"; put "Latest backup: ${LB:-not readable or none}"
 
 put ""; put "END OF REPORT"
-# saved in one go as a new file: renaming or overwriting inside Desktop can be blocked by macOS or an antivirus
-F="$HERE/Reports/Mac report $STAMP.txt"
-[ -e "$F" ] && F="$HERE/Reports/Mac report $STAMP $(date +%S).txt"
-cat "$OUT" > "$F" 2>/dev/null
-if grep -q '^END OF REPORT' "$F" 2>/dev/null; then
+SIZE="$(wc -c < "$OUT" | tr -d ' ')"
+same() { [ "$(stat -f %z "$1" 2>/dev/null)" = "$SIZE" ]; }
+if [ -n "$READY" ] && cat "$OUT" >&8 2>/dev/null && same "$F"; then
   echo; echo "  Done. The report is saved in the Reports folder."
   echo "  Go back to Claude and say: boost my Mac"
 else
-  echo; echo "  The check finished, but the report could not be saved."
-  echo "  Tell Claude this: could not save into $HERE/Reports"
+  # second place: the home folder itself is not one of the folders macOS guards
+  G="$HOME/Boost Your Mac Reports"; mkdir -p "$G" 2>/dev/null; G="$G/Mac report $STAMP.txt"
+  { cat "$OUT" > "$G"; } 2>/dev/null; pbcopy < "$OUT" 2>/dev/null && COPIED=1
+  echo; echo "  The check finished. Your Mac did not allow saving in the Reports folder, so nothing is lost:"
+  same "$G" && { echo "  - The report is in your home folder, in Boost Your Mac Reports. Drag it into your chat with Claude."; open -R "$G" 2>/dev/null; }
+  [ -n "$COPIED" ] && echo "  - It is also copied. You can go to Claude and paste it with Command + V."
 fi
 echo; echo "  You can close this window."
