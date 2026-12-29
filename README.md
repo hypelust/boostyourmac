@@ -27,6 +27,8 @@ Boost Your Mac gives Claude two small tools and the judgment to use them. The fi
 | Duplicates | Likely copies over 20 MB |
 | Updates | macOS and your apps, compared with the newest versions |
 | Apps you don't use | No sign of use for 60 days, plus apps installed twice |
+| Leftovers | Folders left by apps you removed, installers you may still have, and disk images you should not delete by mistake |
+| Browser extensions | What is installed in Chrome, Edge, Brave, Arc, Firefox and Safari |
 | Startup | What opens at login or starts by itself, with the memory and processor each one costs |
 | Memory, processor, battery | The heaviest apps right now and over their whole running time |
 | Stuck or crashing | Crash and freeze reports from the last 14 days |
@@ -59,7 +61,7 @@ You need a Mac. Clearing cache and old chats needs macOS 15 or newer.
 
 1. [Download boostyourmac.zip](https://github.com/hypelust/boostyourmac/releases/latest/download/boostyourmac.zip). There is no need to unzip it.
 2. Open **Plugins** (claude.ai/plugins), choose **Add**, then **Upload plugin** (some menus say **Upload skill**), and select the zip.
-3. Make sure it's turned on, then open a chat in the Claude desktop app on your Mac, connect your Desktop folder and say "boost my Mac".
+3. Make sure it's turned on. Then follow [How to use](#how-to-use) below.
 
 Some accounts still show this under Customize instead of Plugins. On Team and Enterprise plans, an owner may need to allow skills first.
 
@@ -86,13 +88,42 @@ Then double-click `boost-check.command` or `boost-clean.command` in `boostyourma
 
 ## How to use
 
-- "Boost my Mac."
+It works from one folder on your Mac. Claude can't look inside your Mac from the web, so you start the check, it writes a report in that folder, and Claude reads it there.
+
+### First time
+
+1. Install the skill (see above).
+2. Open the **Claude desktop app on your Mac** and start a new chat. The website and the phone app can't put files on your Mac.
+3. Click **+**, choose **Add folder** and pick your **Desktop**.
+4. Say "boost my Mac". Claude makes a folder called `Boost Your Mac` on your Desktop and puts both tools in it.
+5. Open that folder and double-click **Boost Check**. If your Mac asks whether Terminal may look in a folder, click Allow. It takes about 4 minutes and changes nothing.
+6. When it says "Done", go back to the chat and say "boost my Mac" again. Claude reads the report and tells you what matters.
+
+If there is something worth clearing, Claude tells you which number to pick in **Boost Clean**. Double-click it, type the number, then type yes.
+
+### After that
+
+Double-click **Boost Check**, then say "boost my Mac". Once a month is enough, or when your Mac feels slow, hot or full. Claude compares the new report with the last one.
+
+### What is in the folder
+
+```
+Desktop
+└── Boost Your Mac
+    ├── Boost Check.command    looks and writes a report, changes nothing
+    ├── Boost Clean.command    clears only what you pick
+    ├── Reports                one text file for each check
+    └── My Mac notes.md        what you decided to keep, so Claude won't ask again
+```
+
+Keep the folder on your Mac. If you delete it, you lose only your reports and notes, and Claude makes a new one next time.
+
+### Things you can ask
+
 - "What is using my storage?"
 - "Which apps don't I use?"
 - "What starts by itself, and what does it cost me?"
 - "My Mac is hot and slow. Find out why."
-
-Claude puts both tools in a `Boost Your Mac` folder on your Desktop. Double-click **Boost Check**, wait about 4 minutes, then tell Claude you're done.
 
 ## Good to know
 
