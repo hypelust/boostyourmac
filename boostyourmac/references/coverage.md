@@ -21,16 +21,23 @@ Built from CleanMyMac's own help pages, read on 28 December 2026 (macpaw.com/sup
 | Time Machine snapshots | Check: Storage. Clean: option 4 |
 | Uninstaller | Section 4 of the skill |
 | App updater | Check: App updates |
-| App leftovers | Check: MISSING FILE and MISSING APP items. For one app, look for its name and bundle ID in `~/Library` under Application Support, Caches, Preferences, LaunchAgents and Saved Application State |
+| App leftovers | Check: Left by removed apps, plus MISSING FILE and MISSING APP items. For one app, look for its name and bundle ID in `~/Library` under Application Support, Caches, Preferences, LaunchAgents and Saved Application State |
 | Large and old files | Check: Files over 1 GB, with the date last opened |
 | Duplicates | Check: Duplicate files |
 | Similar photos | Photos app > Utilities > Duplicates. For photo folders outside Photos, offer to compare them if the folder is connected |
-| Downloads | Check: old, unfinished and installer files in Downloads |
+| Downloads | Check: old and unfinished files in Downloads |
+| Installers | Check: Installers you may still have. "Other disk images" are a different thing, see section 2 of the skill |
 | AI clutter | Check: AI and developer files. Clean: option 5 for old Claude Code chats |
 | Storage map | Check: Folder sizes and what is inside the biggest ones |
 | Cloud cleanup | Check: iCloud space and cloud folders. For Google Drive or OneDrive, use their connector or website if available |
 | Email cleanup | Needs the person's mailbox: connector or browser. Group by sender, show counts, keep anything they replied to, starred or that involves money, work or people. Move to Trash only after a yes |
 | Browser tabs | Check: browser pages open and memory. In Chrome: Memory Saver in Settings > Performance, and Window > Task Manager to find the heavy tab |
+| Browser extensions | Check: Browser extensions. To remove one: chrome://extensions, about:addons in Firefox, or Safari > Settings > Extensions. Keep the password manager and the ad blocker unless they say otherwise |
+| Hidden watchers (spyware, key loggers) | System Settings > Privacy & Security: Accessibility, Input Monitoring, Screen Recording and Full Disk Access show who can see keys or the screen. Look up any name they don't know. Then the antivirus |
+| Drive check | Check: Drive health. If files or drives misbehave: Disk Utility > First Aid |
+| Battery care | System Settings > Battery, the info button next to Charging. Keep Optimized Battery Charging on. A Mac with Apple silicon and macOS 26.4 or newer can also set a charge limit from 80%, useful when it is plugged in most of the day (support.apple.com/102338) |
+| Animations and transparency | Only for older Macs that feel slow: System Settings > Accessibility > Display > Reduce transparency, and Accessibility > Motion > Reduce motion |
+| Fans and dust | Keep the air openings clear. Some MacBooks, such as the Air with Apple silicon, have no fan. Dust inside is a job for a repair shop |
 | Screen cleaning mode | Shut the Mac down, or use a free keyboard lock app |
 | Ignore list | `My Mac notes.md` |
 | Activity history | Older files in `Reports` |
