@@ -366,7 +366,7 @@ sec "Left by removed apps"
 [ -d "/Applications/Grammarly Desktop.app" ] && echo com.superhuman >> "$TMP/makers"
 for d in "Application Support" Caches HTTPStorages Logs Preferences "Saved Application State" WebKit; do for p in "$HOME/Library/$d"/*; do
   n="${p##*/}"; n="${n%.plist}"; n="${n%.savedState}"; n="${n%.binarycookies}"; printf '%s|%s|%s\n' "$n" "$d" "$p"; done; done 2>/dev/null \
-  | awk -F'|' 'NR==FNR{m[$1]=1;next} { l=tolower($1); if(l !~ /^[a-z][a-z]+\.[a-z0-9_-]+\.[a-z0-9._-]+$/) next; split(l,a,"."); k=a[1]"."a[2]
+  | awk -F'|' 'NR==FNR{m[$1]=1;next} { l=tolower($1); if(l !~ /^[a-z][a-z]+\.[a-z0-9_-]+\.[a-z0-9._-]+$/ || l ~ /com\.apple/) next; split(l,a,"."); k=a[1]"."a[2]
       if(k in m || k ~ /^(com\.apple|group\.com|org\.sparkle-project|com\.plausiblelabs|com\.crashlytics|io\.sentry|com\.onevcat|org\.cups|org\.python|com\.googlecode)$/) next; print a[1]"."a[2]"."a[3]"|"$2"|"$3 }' "$TMP/makers" - > "$TMP/left"
 cut -d'|' -f1 "$TMP/left" | sort -u | head -150 | while IFS= read -r g; do s=0; w=""; y=0
   while IFS='|' read -r _ d p; do k="$(sizek "$p" 15)"; s=$((s+${k:-0})); t="$(stat -f %m "$p" 2>/dev/null)"; [ "${t:-0}" -gt "$y" ] && y=$t; case ", $w," in *", $d,"*) ;; *) w="${w:+$w, }$d";; esac; done < <(awk -F'|' -v g="$g" '$1==g' "$TMP/left")
