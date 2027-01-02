@@ -142,6 +142,7 @@ Not affiliated with Apple, Anthropic or any cleaner app.
 - [Smooth Operator](https://github.com/hypelust/smooth-operator), for websites that feel crafted, not generated.
 - [SEO Scout](https://github.com/hypelust/seo-scout), for getting found on Google and in AI answers.
 - [Ads That Stick](https://github.com/hypelust/ads-that-stick), for social media ads people remember.
+- [appCOD](https://github.com/hypelust/appcod), for apps that are safe, fast and hard to break.
 
 ## Contributing
 
